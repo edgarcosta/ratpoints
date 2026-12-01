@@ -502,13 +502,19 @@ typedef struct { mpz_t *cof; long degree; long height;
                                      search itself, or by a sieving thread
                                      for the points of a block */
 
+#if defined(__GNUC__) || defined(__clang__)
+# define RATPOINTS_API __attribute__((visibility("default")))
+#else
+# define RATPOINTS_API
+#endif
+
 /* Function prototypes */
-long find_points(ratpoints_args*,
+RATPOINTS_API long find_points(ratpoints_args*,
                  int proc(long, long, const mpz_t, void*, int*), void*);
 
-void find_points_init(ratpoints_args*);
+RATPOINTS_API void find_points_init(ratpoints_args*);
 
-long find_points_work(ratpoints_args*,
+RATPOINTS_API long find_points_work(ratpoints_args*,
                       int proc(long, long, const mpz_t, void*, int*), void*);
 
-void find_points_clear(ratpoints_args*);
+RATPOINTS_API void find_points_clear(ratpoints_args*);
