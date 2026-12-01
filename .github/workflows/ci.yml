@@ -9,6 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
       - run: make ratpoints test CC=gcc CCFLAGS1=-DUSE_AVX128
+      - run: |
+          make testshared CC=gcc CCFLAGS1=-DUSE_AVX128
+          make install-shared DESTDIR="$PWD/stage" PREFIX=/usr/local CC=gcc CCFLAGS1=-DUSE_AVX128
+          find stage -print
+          readelf -d stage/usr/local/lib/libratpoints.so.3.2.0
 
   linux-clang:
     runs-on: ubuntu-latest
@@ -16,6 +21,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
       - run: make ratpoints test CC=clang CCFLAGS1=-DUSE_AVX128
+      - run: |
+          make testshared CC=clang CCFLAGS1=-DUSE_AVX128
+          make install-shared DESTDIR="$PWD/stage" PREFIX=/usr/local CC=clang CCFLAGS1=-DUSE_AVX128
+          find stage -print
+          readelf -d stage/usr/local/lib/libratpoints.so.3.2.0
 
   macos-clang:
     runs-on: macos-latest
@@ -27,3 +37,35 @@ jobs:
           make ratpoints test CC=/usr/bin/clang \
             CCFLAGS1="-I${gmp_prefix}/include" \
             CCFLAGS2="-L${gmp_prefix}/lib -lgmp"
+      - run: |
+          gmp_prefix=$(brew --prefix gmp)
+          make testshared CC=/usr/bin/clang \
+            CCFLAGS1="-I${gmp_prefix}/include" \
+            CCFLAGS2="-L${gmp_prefix}/lib -lgmp"
+          make install-shared DESTDIR="$PWD/stage" PREFIX=/usr/local CC=/usr/bin/clang \
+            CCFLAGS1="-I${gmp_prefix}/include" \
+            CCFLAGS2="-L${gmp_prefix}/lib -lgmp"
+          find stage -print
+          otool -D stage/usr/local/lib/libratpoints.3.2.dylib
+          otool -L ratpoints-shared
+          make install-shared DESTDIR="$PWD/stage-other" PREFIX=/opt/ratpoints CC=/usr/bin/clang \
+            CCFLAGS1="-I${gmp_prefix}/include" \
+            CCFLAGS2="-L${gmp_prefix}/lib -lgmp"
+          otool -D stage-other/opt/ratpoints/lib/libratpoints.3.2.dylib | \
+            grep -Fx /opt/ratpoints/lib/libratpoints.3.2.dylib
+          DYLD_LIBRARY_PATH="$PWD/stage-other/opt/ratpoints/lib" \
+            ./ratpoints-shared '1 0 126 0 441' 1000 -q
+      - name: Link with the default CCFLAGS2
+        continue-on-error: true
+        run: |
+          gmp_prefix=$(brew --prefix gmp)
+          /usr/bin/clang --version
+          uname -m
+          if make -B shared ratpoints CC=/usr/bin/clang \
+            CCFLAGS1="-I${gmp_prefix}/include" \
+            CCFLAGS="-L${gmp_prefix}/lib"; then
+            echo 'Default CCFLAGS2 (-lgmp -lgcc -lc) links.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Default CCFLAGS2 (-lgmp -lgcc -lc) failed to link; see the compiler output.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
